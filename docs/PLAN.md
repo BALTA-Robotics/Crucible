@@ -36,7 +36,7 @@ connecting to a real robot, FTC.
 | Distribution | Private team tool. Windows first. |
 | Pace | Side project, no deadline: milestones, each one stoppable with something usable. |
 | Calibration data | None yet. Ship calibration knobs and a fitting workflow now; fit when data exists. |
-| Name and home | **Crucible**, private repo `Krotom/Crucible`. |
+| Name and home | **Crucible**, repo `BALTA-Robotics/Crucible`. |
 | Field geometry and rules | Researched from the official game documents at M6 (rules extract), then reviewed by you before encoding. |
 | Robot CAD | You supply the full current CAD; until then the definition file carries the values from the robot code. |
 | Multi-robot (M10) | Scripted bots first. |
@@ -343,7 +343,7 @@ We have no measured data yet, so v1 is built to be tunable and honest about it:
 
 ## 14. Open questions
 
-Resolved: app name and repo (Crucible, `Krotom/Crucible`), field geometry source (official documents, researched at
+Resolved: app name and repo (Crucible, `BALTA-Robotics/Crucible`), field geometry source (official documents, researched at
 M6), multi-robot (scripted bots), gamepad mapping (`UniversalController` default), PathPlanner autos (they run inside
 the robot code), app launches the robot sim (yes).
 

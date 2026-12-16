@@ -43,7 +43,7 @@ All three are built from the Electron runtime in `node_modules`, so the packaged
 
 ## Self-update
 
-The app asks `https://api.github.com/repos/krotom/crucible/releases/latest` (nothing about the user is sent) at start, at most once a day, and when you press **Check for updates** in About. Switch the start-up check off in Preferences. The check only tells you; **Install the update** does the work:
+The app asks `https://api.github.com/repos/BALTA-Robotics/crucible/releases/latest` (nothing about the user is sent) at start, at most once a day, and when you press **Check for updates** in About. Switch the start-up check off in Preferences. The check only tells you; **Install the update** does the work:
 
 1. Downloads the file for this platform and `SHA256SUMS.txt` (and `SHA256SUMS.txt.sig` when signing is set up) to the app's settings folder. Only `https` addresses are accepted (and `http` on this computer, for the test server), downloads are capped at 700 MB.
 2. Checks the signature (when the app carries a public key), then the file's SHA-256 against `SHA256SUMS.txt`. Anything wrong stops the update with a message and changes nothing.
