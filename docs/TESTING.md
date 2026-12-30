@@ -22,7 +22,7 @@ Needs: Electron's binary (`node node_modules/electron/install.js`), `xvfb-run`, 
 | Suite | Covers |
 |---|---|
 | `ui-batch1` | the run status line (Not running, Starting, Building with the bar, elapsed timer, Stopped / Failed / Exited, Relaunch), "also start the sim", error counts and jumping between errors |
-| `ui-launcher`, `ui-launcher2` | launching a fake robot project (a fake `gradlew` in `e2e/fakerobot`): window and tabs, streamed output and colours, stopping the process tree, exit codes, the last partial line, ANSI codes, long lines; the project row and recent projects, Check project, extra environment, log tabs, source links, a broken editor, past runs, no Java |
+| `ui-launcher`, `ui-launcher2` | launching a fake robot project (a fake `gradlew` in `e2e/fakerobot`): the opening played to its end (every other suite skips it with a click), window and tabs, streamed output and colours, stopping the process tree, exit codes, the last partial line, ANSI codes, long lines; the project row and recent projects, Check project, extra environment, log tabs, source links, a broken editor, past runs, no Java |
 | `ui-sim` | the scripted sim: play, speed, step, reset, save and load state, the panel, topics, opening logs (good, truncated, garbage, empty), plot export |
 | `ui-layout` | window sizes, sidebar and tab fit, pixel checks |
 | `ui-analysis` | the Analysis tab: empty states, the timeline and its markers, the match-end summary, the summary table, the event feed filters, the shot map and histogram, the HTML report, Reset and Load state, large event counts |

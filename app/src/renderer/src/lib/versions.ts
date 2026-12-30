@@ -16,6 +16,9 @@ export interface Release { version: string; title: string; items: string[] }
 
 /** Newest first. Add an entry for each release. */
 export const CHANGELOG: Release[] = [
+  { version: '1.2.2', title: 'The team\'s opening', items: [
+    'The app opens like the superapp and the website: the axe chops, the letters of BALTA spring into place, a gold line runs until the app is ready and the page is pulled aside. It follows the light and dark theme; a click or any key skips it, and it does not move when the system asks for less motion',
+  ] },
   { version: '1.2.1', title: 'Packages that are checked, and a clear message for a half-unpacked install', items: [
     'The Linux folder carries MANIFEST.sha256 and the launcher has --verify, which checks every file of an unpacked folder',
     'A half-unpacked archive (the end of the program file left as empty bytes) used to crash in the system loader with only "Segmentation fault"; the launcher now says the archive was not fully unpacked and what to do',
