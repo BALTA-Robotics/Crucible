@@ -90,11 +90,22 @@ export function setupAbout(): void {
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close() })
 }
 
-/** Fades the splash out once the app has had a moment to draw (about a second, shorter when the user prefers less motion). */
+const LOGO_SEEN_MS = 2020 // from the start of the opening until the last letter stands still
+const PULLED_ASIDE_MS = 1850 // the line fills and fades, the logo stands alone for a moment, the page is pulled aside
+
+/** The app is ready: ends the opening once the logo has been seen whole. A click or a key ends it at once (the key still does its work); with less motion the still logo goes after a moment. */
 export function dismissSplash(): void {
   const el = $('splash')
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 600) }, reduced ? 100 : 1100)
+  const end = (): void => { el.remove(); removeEventListener('keydown', end, true) }
+  el.addEventListener('click', end)
+  addEventListener('keydown', end, true)
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setTimeout(end, 100); return }
+  const out = (): void => { el.classList.add('out'); setTimeout(end, PULLED_ASIDE_MS) }
+  const letter = el.querySelector('.splash-word svg')?.getAnimations?.()[0]
+  if (!letter) { out(); return }
+  // the window is first painted a moment after the page's script has run: count from when the opening really started
+  void letter.ready.then(() => setTimeout(out, Math.max(0, LOGO_SEEN_MS - Number(letter.currentTime ?? 0))), end)
+  setTimeout(end, 9000) // whatever happens, the app must not stay covered
 }
 
 export function setupCapture(o: ChromeOptions): void {

@@ -54,6 +54,7 @@ exports.launch = async (extraEnv = {}, opts = {}) => {
   await page.waitForFunction(() => !!window.crucible, null, { timeout: 60000 }) // the page's script sets this last; a slow runner shows the controls long before
   // The match-summary popup is modal: a sim that runs to its end on a slow machine would open it and block every later click. Suites that test the popup ask for it.
   if (!opts.popup) await page.evaluate(() => { const c = document.getElementById('an-popup'); if (c && c.checked) { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })) } })
+  if (!opts.opening) await page.evaluate(() => document.getElementById('splash')?.click()) // the opening covers the app for some seconds: a click ends it
   exports.setPage(page)
   return { app, page, errors, userData }
 }

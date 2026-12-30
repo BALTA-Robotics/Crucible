@@ -9,11 +9,12 @@ const alive = (pid) => { const st = sh(`ps -o stat= -p ${pid}`); return st !== '
 
 ;(async () => {
   try { fs.unlinkSync(CFG) } catch {}
-  const { app, page, errors } = await launch()
+  const { app, page, errors } = await launch({}, { opening: true }) // this suite lets the opening play to its end
 
   await check('A1 window title, splash gone, no page errors', async () => {
     eq(await page.title(), 'BALTA Crucible')
-    await page.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden || getComputedStyle(s).display === 'none' || getComputedStyle(s).opacity === '0' || !s.isConnected }, null, { timeout: 8000 })
+    eq(await page.$$eval('.splash-word svg', (l) => l.length).catch(() => 7), 7, 'letters of the opening')
+    await page.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden || getComputedStyle(s).display === 'none' || getComputedStyle(s).opacity === '0' || !s.isConnected }, null, { timeout: 20000 })
     expect(errors.length === 0, errors.join(' | '))
   })
   await check('A2 version label shown', async () => { expect(/^v\d+\.\d+\.\d+/.test(await page.textContent('#app-version'))) })

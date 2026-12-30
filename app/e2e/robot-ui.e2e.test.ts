@@ -88,6 +88,8 @@ it('robot code UI e2e', async () => {
   page.on('pageerror', (e: any) => errors.push('pageerror: ' + e.message))
   page.on('console', (m: any) => { if (m.type() === 'error' && !/404|ERR_CONNECTION_REFUSED/.test(m.text())) errors.push('console: ' + m.text()) })
   await page.waitForSelector('#start-sim', { timeout: 30000 })
+  await page.waitForFunction(() => !!(window as any).crucible, null, { timeout: 60000 })
+  await page.evaluate(() => document.getElementById('splash')?.click()) // a click ends the opening, which covers the app for some seconds
 
   const rows = (): Promise<Record<string, string>> => page.$$eval('.simhud .kv', (rs: any[]) => Object.fromEntries(rs.map((r) => [r.querySelector('.k').textContent, r.querySelector('.v').textContent])))
   const head = (): Promise<any> => page.$eval('.simhud-head', (e: any) => ({ phase: e.querySelector('.sh-phase').textContent, clock: e.querySelector('.sh-clock').textContent }))
