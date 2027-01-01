@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PoseSmoother } from '../src/renderer/src/lib/livepose'
-import { clock, hubStatus, matchElapsed, pickTopic } from '../src/renderer/src/lib/livehud'
+import { clock, hubStatus, matchElapsed, pickTopic, robotMode } from '../src/renderer/src/lib/livehud'
 
 describe('live view pose smoothing', () => {
   it('draws between the last two samples, one interval late', () => {
@@ -66,5 +66,13 @@ describe('live view readout', () => {
     expect(pickTopic(names, '/Nope')).toBeUndefined()
     expect(clock(125.2)).toBe('2:06')
     expect(clock(null)).toBe('-:--')
+  })
+})
+
+describe('robotMode', () => {
+  it('reads RobotMode (2027) when it is there, else the Autonomous and Test flags', () => {
+    expect(['AUTONOMOUS', 'TELEOPERATED', 'UTILITY'].map((m) => robotMode(true, m, false, false))).toEqual(['auto', 'teleop', 'test'])
+    expect([robotMode(true, undefined, true, false), robotMode(true, undefined, false, true), robotMode(true, undefined, false, false)]).toEqual(['auto', 'test', 'teleop'])
+    expect(robotMode(false, 'AUTONOMOUS', true, false)).toBe('disabled')
   })
 })

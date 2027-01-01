@@ -123,7 +123,7 @@
             <label class="field"><span>NT host</span><input id="host" value="127.0.0.1" spellcheck="false" /></label>
             <button id="connect" class="wide">Connect</button>
             <button id="live-view" class="wide" title="A second pair of eyes at a match: the field and the robot from the robot's own data. No physics, no game pieces, light on the field network">Live view (match)</button>
-            <label class="field"><span>Live view topics</span><input id="live-topics" value="/AdvantageKit/RealOutputs/Swerve/Pose, /AdvantageKit/RealOutputs/Mechanism3d/Components, /AdvantageKit/RealOutputs/SuperStructure/, /AdvantageKit/DriverStation/, /FMSInfo/" spellcheck="false" title="Name prefixes the live view subscribes to, at 20 Hz. Only these cross the field network" /></label>
+            <label class="field"><span>Live view topics</span><input id="live-topics" value="/AdvantageKit/RealOutputs/Swerve/Pose, /AdvantageKit/RealOutputs/Mechanism3d/Components, /AdvantageKit/RealOutputs/SuperStructure/, /AdvantageKit/DriverStation/, /DriverStation/, /FMSInfo/" spellcheck="false" title="Name prefixes the live view subscribes to, at 20 Hz. Only these cross the field network" /></label>
             <button id="ref-open" class="wide" title="A second log drawn dashed on the same plot (for example a real match to compare the sim with)">Reference log…</button>
             <input id="ref-file" type="file" accept=".wpilog" hidden />
             <div id="ref-info" class="refinfo" hidden>
@@ -153,7 +153,7 @@
               </details>
             </div>
             <div class="btnrow">
-              <button id="launch-robot" class="wide" hidden title="Run the robot project's simulateJava with the Crucible bridge on">Launch robot</button>
+              <button id="launch-robot" class="wide" hidden title="Run the robot project's simulation with the Crucible bridge on">Launch robot</button>
               <button id="relaunch-robot" hidden title="Stop the robot and launch it again (after a code change)">Relaunch</button>
             </div>
             <div class="runline" title="What the robot process is doing, read from its output">

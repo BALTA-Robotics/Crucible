@@ -45,7 +45,7 @@ export class RobotRun {
     if (!this.active) return
     if (/^BUILD FAILED|^FAILURE:/.test(line)) this.sawFailure = true
     if (this.phase === 'running') return
-    if (/^> Task :simulateJava\b/.test(line) || /Robot program starting/i.test(line)) { this.phase = 'running'; return }
+    if (/^> Task :(?:simulateJava|run)\b/.test(line) || /Robot program starting/i.test(line)) { this.phase = 'running'; return }
     if (/^> Task :/.test(line)) { this.tasks++; this.phase = 'building' }
   }
 

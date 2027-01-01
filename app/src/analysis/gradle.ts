@@ -26,7 +26,7 @@ export function gradleRobot(appRoot: string, onLog: (line: string) => void = () 
       const dir = resolveRobotDir(appRoot)
       if (!dir) throw new Error('robot project not found (set robotDir in app/crucible.config.json)')
       await portFree()
-      const c = simulateCommand(true)
+      const c = simulateCommand(true, {}, dir)
       launcher = new RobotLauncher({ cwd: dir, command: c.command, args: c.args, env: c.env, onLog, onExit: () => {} })
       launcher.start()
     },

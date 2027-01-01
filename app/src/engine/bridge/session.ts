@@ -8,6 +8,7 @@ import { checkAgainstHello, type RobotDefinition } from '../../robots/definition
 import { decodeStruct } from '../../renderer/src/lib/structs'
 import { Nt4Raw } from './nt4raw'
 import { DEFAULT_CAMERA, detectTags, estimatePose, NO_VISION, type Detection, type PoseEstimate, type VisionSettings } from '../vision'
+import { helloIsCentered, swapOrigin, type GroundPose } from './origin'
 import { applyFaults, batteryVoltage, DEFAULT_BATTERY, NO_FAULTS, Noise, type BatteryModel, type Faults } from './faults'
 import {
   decodeToApp, encodeDs, encodeFromApp, encodeJoystick, encodePoseSeed, encodeStep, type DsState, type FromApp, type JoystickState, type ToApp,
@@ -185,10 +186,16 @@ export class BridgeSession {
     this.seedAtFrame = this.status.frames + SEED_DELAY_FRAMES
   }
 
+  /** the robot runs WPILib 2027, which measures poses from the center of the field (its Hello message says so) */
+  private centerOrigin = false
+
+  /** A pose of the engine as the robot code measures it. */
+  private forRobot<T extends GroundPose>(p: T): T { return this.centerOrigin ? swapOrigin(p, this.engine.game.field()) : p }
+
   private sendSeed(): void {
     const f = this.engine.getFrame()
-    const yaw = 2 * Math.atan2(f.robot[6], f.robot[3])
-    this.ws.send(MSG_POSE_SEED, encodePoseSeed({ counter: ++this.poseSeedCounter, x: f.robot[0], y: f.robot[1], yawRad: yaw }))
+    const p = this.forRobot({ x: f.robot[0], y: f.robot[1], yaw: 2 * Math.atan2(f.robot[6], f.robot[3]) })
+    this.ws.send(MSG_POSE_SEED, encodePoseSeed({ counter: ++this.poseSeedCounter, x: p.x, y: p.y, yawRad: p.yaw }))
   }
 
   private sendDs(): void { this.ds = { ...this.ds, counter: this.ctrlCounter++ }; this.ws.send(MSG_DS, encodeDs(this.ds)) }
@@ -205,6 +212,7 @@ export class BridgeSession {
     else if (type === MSG_HELLO) {
       const text = new TextDecoder().decode(body)
       this.status.helloDevices = text
+      this.centerOrigin = helloIsCentered(text)
       if (this.def) this.status.helloIssues = checkAgainstHello(this.def, text)
       if (this.lockstep && !text.includes('"lockstep"')) this.status.helloIssues = [...this.status.helloIssues, 'the robot is not in lockstep mode (start it with CRUCIBLE_MODE=lockstep)']
       else if (this.lockstep && !this.lockstepStarted) this.beginLockstep()
@@ -257,7 +265,7 @@ export class BridgeSession {
       const te = this.engine.time
       if (this.visionAt >= 0 && te >= this.visionAt && te - this.visionAt < 0.05) return
       this.visionAt = te
-      const exact = this.engine.robotGroundPose()
+      const exact = this.forRobot(this.engine.robotGroundPose())
       this.ws.send(MSG_VISION, new TextEncoder().encode(JSON.stringify({ t: te, tags: [], pose: { x: exact.x, y: exact.y, yaw: exact.yaw, tags: 0, stdXY: 0.01, stdYawDeg: 0.5 } })))
       return
     }
@@ -268,7 +276,7 @@ export class BridgeSession {
     const tags = detectTags(truth, DEFAULT_CAMERA)
     const pose = estimatePose(truth, tags, this.noise, this.vision.noise)
     this.visionReading = { tags, pose, truth }
-    this.ws.send(MSG_VISION, new TextEncoder().encode(JSON.stringify({ t, tags, pose })))
+    this.ws.send(MSG_VISION, new TextEncoder().encode(JSON.stringify({ t, tags, pose: pose && this.forRobot(pose) })))
   }
 
   private sendStep(): void {

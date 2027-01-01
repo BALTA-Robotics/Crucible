@@ -26,7 +26,7 @@ describe.skipIf(!run)('real robot code in the loop', () => {
     const dir = resolveRobotDir(path.resolve(__dirname, '..'))
     expect(dir).not.toBeNull()
     const lines: string[] = []
-    const cmd = simulateCommand()
+    const cmd = simulateCommand(false, {}, dir)
     const launcher = new RobotLauncher({ cwd: dir!, command: cmd.command, args: cmd.args, env: cmd.env, onLog: (l) => lines.push(l), onExit: () => {} })
     let session: BridgeSession | null = null
     const nt = new Nt4Raw('127.0.0.1', 5810)

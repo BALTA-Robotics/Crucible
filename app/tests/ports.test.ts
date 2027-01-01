@@ -117,8 +117,15 @@ describe('WPILib\'s own Java', () => {
     expect(findWpilibJdk({ platform: 'win32', env: { PUBLIC: 'C:\\Users\\Public' }, home: 'C:\\Users\\me', fs: files() })).toBeNull()
   })
 
+  it('finds a beta installed in a folder of its own, after the release of the same year', () => {
+    const find = (...dirs: string[]): string | null => findWpilibJdk({ platform: 'linux', env: {}, home: '/home/me', year: '2027', fs: files(...dirs.map((d) => `/home/me/wpilib/${d}/jdk/bin/java`)) })
+    expect(find('2026', '2027_beta1', '2027_beta2')).toBe('/home/me/wpilib/2027_beta2/jdk')
+    expect(find('2027_beta2', '2027')).toBe('/home/me/wpilib/2027/jdk')
+  })
+
   it('reads the WPILib year from build.gradle', () => {
     expect(projectWpilibYear('/p', () => 'plugins {\n  id "edu.wpi.first.GradleRIO" version "2026.2.1"\n}')).toBe('2026')
+    expect(projectWpilibYear('/p', () => 'id "org.wpilib.GradleRIO" version "2027.1-1.1-beta"')).toBe('2027')
     expect(projectWpilibYear('/p', () => 'nothing here')).toBeNull()
     expect(projectWpilibYear(null)).toBeNull()
   })

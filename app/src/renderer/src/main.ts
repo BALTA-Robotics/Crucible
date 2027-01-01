@@ -37,8 +37,9 @@ import { makeRunFile, parseRunFile } from './lib/runfile'
 import { captureValues } from './lib/presets'
 import { overlayLines } from './lib/compose'
 import { PoseSmoother } from './lib/livepose'
-import { clock, hubStatus, matchElapsed, pickTopic, type RobotMode } from './lib/livehud'
-import { createRebuiltGame } from '../../games/rebuilt'
+import { clock, hubStatus, matchElapsed, pickTopic, robotMode as driverStationMode } from './lib/livehud'
+import { swapOrigin, swapOrigin3d, topicsAreCentered } from '../../engine/bridge/origin'
+import { createRebuiltGame, FIELD_LENGTH, FIELD_WIDTH } from '../../games/rebuilt'
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T
 
@@ -153,7 +154,9 @@ function fillSelect(sel: HTMLSelectElement, names: string[], prefer: RegExp): vo
   sel.value = want
 }
 
+let logCentered = false // the log or live data is from WPILib 2027 robot code: its poses are measured from the center of the field
 function refreshPoseSelects(): void {
+  logCentered = topicsAreCentered(store.topicNames())
   const all = store.topicNames().map((n) => store.series.get(n)!)
   fillSelect(poseSel, all.filter((s) => s.type === 'struct:Pose2d' || s.type === 'struct:Pose3d').map((s) => s.name), /\/RealOutputs\/Swerve\/Pose$|\/Swerve\/Pose$|^\/Sim\/Robot\/Pose$/)
   fillSelect(compSel, all.filter((s) => s.type === 'struct:Pose3d[]').map((s) => s.name), /Mechanism3d\/Components$/)
@@ -274,7 +277,9 @@ $('connect').addEventListener('click', () => {
 let liveOn = false
 let liveConn: NtStatus = 'closed'
 const smoother = new PoseSmoother()
-const liveTopic = { pose: '', comps: '', matchTime: '', enabled: '', auto: '', test: '', gameData: '', redAlliance: '', ready: '', state: '' }
+const FIELD = { length: FIELD_LENGTH, width: FIELD_WIDTH }
+let liveCentered = false // the robot measures poses from the center of the field (WPILib 2027)
+const liveTopic = { robotMode: '', pose: '', comps: '', matchTime: '', enabled: '', auto: '', test: '', gameData: '', redAlliance: '', ready: '', state: '' }
 let liveResolved = 0
 let liveHudAt = 0
 
@@ -286,8 +291,11 @@ function resolveLiveTopics(): void {
   liveTopic.enabled = pickTopic(names, '/DriverStation/Enabled') ?? ''
   liveTopic.auto = pickTopic(names, '/DriverStation/Autonomous') ?? ''
   liveTopic.test = pickTopic(names, '/DriverStation/Test') ?? ''
-  liveTopic.gameData = pickTopic(names, '/DriverStation/GameSpecificMessage') ?? ''
-  liveTopic.redAlliance = pickTopic(names, '/FMSInfo/IsRedAlliance') ?? ''
+  // 2027 names first, then the ones of 2026 and before
+  liveTopic.robotMode = pickTopic(names, '/DriverStation/RobotMode') ?? ''
+  liveTopic.gameData = pickTopic(names, '/DriverStation/GameData') ?? pickTopic(names, '/DriverStation/GameSpecificMessage') ?? ''
+  liveTopic.redAlliance = pickTopic(names, '/DriverStation/IsRedAlliance') ?? pickTopic(names, '/FMSInfo/IsRedAlliance') ?? ''
+  liveCentered = topicsAreCentered(names)
   liveTopic.ready = pickTopic(names, '/SuperStructure/ReadyToShoot') ?? ''
   liveTopic.state = pickTopic(names, '/SuperStructure/State') ?? ''
 }
@@ -341,7 +349,8 @@ function liveFrame(now: number): void {
   const pv = liveTopic.pose ? store.valueAt(liveTopic.pose, t) : undefined
   if (pv instanceof Float64Array && pv.length >= 3) {
     const is3d = store.series.get(liveTopic.pose)?.type === 'struct:Pose3d'
-    smoother.push(is3d ? { x: pv[0], y: pv[1], yaw: 2 * Math.atan2(pv[6], pv[3]) } : { x: pv[0], y: pv[1], yaw: pv[2] }, sec)
+    const pose = is3d ? { x: pv[0], y: pv[1], yaw: 2 * Math.atan2(pv[6], pv[3]) } : { x: pv[0], y: pv[1], yaw: pv[2] }
+    smoother.push(liveCentered ? swapOrigin(pose, FIELD) : pose, sec)
   }
   const p = smoother.at(sec)
   if (p) { view.setRobotPose2d([p.x, p.y, p.yaw]); fx.addTrailPoint(sec, p.x, p.y) }
@@ -367,7 +376,7 @@ function paintLiveHud(now: number): void {
   if (typeof red === 'boolean') { ally.textContent = red ? 'RED' : 'BLUE'; ally.className = `lh-chip ${red ? 'red' : 'blue'} on` }
 
   const enabled = val(liveTopic.enabled) === true
-  const mode: RobotMode = !enabled ? 'disabled' : val(liveTopic.auto) === true ? 'auto' : val(liveTopic.test) === true ? 'test' : 'teleop'
+  const mode = driverStationMode(enabled, val(liveTopic.robotMode), val(liveTopic.auto) === true, val(liveTopic.test) === true)
   const mt = val(liveTopic.matchTime)
   const matchTime = typeof mt === 'number' ? mt : null
   setIfChanged($('lh-mode'), mode.toUpperCase())
@@ -666,7 +675,8 @@ function frame(now: number): void {
   } else {
     const pose = poseSel.value ? store.valueAt(poseSel.value, time) : undefined
     if (pose instanceof Float64Array) {
-      if (store.series.get(poseSel.value)!.type === 'struct:Pose3d') view.setRobotPose3d(pose)
+      if (store.series.get(poseSel.value)!.type === 'struct:Pose3d') view.setRobotPose3d(logCentered ? swapOrigin3d(pose, FIELD) : pose)
+      else if (logCentered) { const p = swapOrigin({ x: pose[0], y: pose[1], yaw: pose[2] }, FIELD); view.setRobotPose2d([p.x, p.y, p.yaw]) }
       else view.setRobotPose2d(pose)
     }
     const comps = compSel.value ? store.valueAt(compSel.value, time) : undefined
@@ -921,7 +931,7 @@ const refreshRobot = (): void => {
   const btn = $('launch-robot')
   btn.textContent = robotUp ? 'Stop robot' : 'Launch robot'
   $('relaunch-robot').hidden = !(host && robotUp)
-  if (!host) robotState.textContent = 'Launching the robot needs the desktop app. Start the robot sim yourself with CRUCIBLE_BRIDGE=1 ./gradlew simulateJava.'
+  if (!host) robotState.textContent = 'Launching the robot needs the desktop app. Start the robot sim yourself with CRUCIBLE_BRIDGE=1 ./gradlew simulateJava (./gradlew run with WPILib 2027).'
   else if (!robotUp) robotState.textContent = modeEl.value === 'script' ? 'Scripted robot needs no robot program.' : 'Robot program not running.'
   else if ((modeEl.value === 'lockstep') !== launchedLockstep) robotState.textContent = `Running in ${launchedLockstep ? 'lockstep' : 'real-time'} mode: stop and launch again to change the mode.`
   else robotState.textContent = `Robot program running (${launchedLockstep ? 'lockstep' : 'real time'}).`
@@ -942,7 +952,7 @@ async function launchRobotNow(host: CrucibleHost): Promise<void> {
   launchedLockstep = modeEl.value === 'lockstep'
   run.start(Date.now())
   paintRun()
-  robotLog.system(`[launching robot sim, ${launchedLockstep ? 'lockstep (Mode B)' : 'real time'}: gradlew simulateJava --no-daemon]`)
+  robotLog.system(`[launching robot sim, ${launchedLockstep ? 'lockstep (Mode B)' : 'real time'}]`)
   tracker.reset()
   const r = await host.startRobot(launchedLockstep, $<HTMLTextAreaElement>('robot-env').value)
   for (const c of r.checks ?? []) if (c.status !== 'ok') robotLog.system(`[check] ${c.status === 'warn' ? '! ' : '✗ '}${c.label}: ${c.detail}`)

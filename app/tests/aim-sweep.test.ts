@@ -99,7 +99,7 @@ describe.skipIf(!run)('aim sweep with the real robot code', () => {
     const dir = process.env.SWEEP_ROBOT_DIR ?? resolveRobotDir(path.resolve(__dirname, '..'))
     expect(dir).not.toBeNull()
     const lines: string[] = []
-    const cmd = simulateCommand()
+    const cmd = simulateCommand(false, {}, dir)
     const launcher = new RobotLauncher({ cwd: dir!, command: cmd.command, args: cmd.args, env: { ...cmd.env, CRUCIBLE_MODE: 'lockstep' }, onLog: (l) => lines.push(l), onExit: () => {} })
     const outDir = path.resolve(__dirname, '..', 'runs', 'sweep')
     fs.mkdirSync(outDir, { recursive: true })

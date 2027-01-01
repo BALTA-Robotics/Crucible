@@ -11,7 +11,8 @@ How the robot process and the app talk. Sections 1 to 8 are the original design;
   give an atomic snapshot across topics, and a physics step must see one consistent set of voltages or sensor values.
 - Every frame carries a sequence number and the sender's simulation time.
 - All numbers are little-endian float64 unless stated. Units: meters, radians or rotations as named, seconds, volts.
-  Coordinates: WPILib field frame.
+  Coordinates: the field frame of WPILib 2026 and before (blue corner, +X toward red). When the Hello has `"fieldOrigin": "center"`
+  (WPILib 2027 robot code), the pose seed and the vision pose are sent from the field's center with +X toward blue instead.
 - A human-readable mirror of each frame is published at low rate (10 Hz) under `.../Debug/` as normal topics so the
   traffic can be inspected in AdvantageScope. The mirror is never read by either side.
 

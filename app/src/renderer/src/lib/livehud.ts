@@ -54,6 +54,13 @@ export function pickTopic(names: readonly string[], suffix: string): string | un
   return hits.find((n) => n.startsWith('/AdvantageKit/')) ?? hits[0]
 }
 
+/** The robot's mode: from AdvantageKit's RobotMode (2027: AUTONOMOUS, TELEOPERATED, UTILITY) when it is there, else from the Autonomous and Test flags. */
+export function robotMode(enabled: boolean, mode: unknown, auto: boolean, test: boolean): RobotMode {
+  if (!enabled) return 'disabled'
+  if (typeof mode === 'string') return mode === 'AUTONOMOUS' ? 'auto' : mode === 'UTILITY' ? 'test' : 'teleop'
+  return auto ? 'auto' : test ? 'test' : 'teleop'
+}
+
 /** 'M:SS' for a number of seconds (negative and missing values give dashes). */
 export function clock(seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return '-:--'

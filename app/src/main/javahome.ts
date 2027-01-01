@@ -30,7 +30,7 @@ const exeName = (platform: string): string => (platform === 'win32' ? 'java.exe'
 export function projectWpilibYear(robotDir: string | null, read: (p: string) => string = (p) => { try { return fs.readFileSync(p, 'utf8') } catch { return '' } }): string | null {
   if (!robotDir) return null
   const text = ['build.gradle', 'build.gradle.kts'].map((n) => read(path.join(robotDir, n))).join('\n')
-  const m = /GradleRIO["']?\s*\)?\s*(?:version)?\s*["'](\d{4})\./i.exec(text) ?? /edu\.wpi\.first\.GradleRIO["']\s+version\s+["'](\d{4})\./.exec(text)
+  const m = /GradleRIO["']?\s*\)?\s*(?:version)?\s*["'](\d{4})\./i.exec(text) ?? /(?:edu\.wpi\.first|org\.wpilib)\.GradleRIO["']\s+version\s+["'](\d{4})\./.exec(text)
   return m ? m[1] : null
 }
 
@@ -50,8 +50,10 @@ export function findWpilibJdk(opts: { year?: string | null; platform?: string; e
   const f = opts.fs ?? realFs
   const sep = platform === 'win32' ? path.win32 : path.posix
   for (const root of wpilibRoots(platform, opts.env ?? process.env, opts.home ?? os.homedir())) {
-    const years = f.list(root).filter((y) => /^\d{4}$/.test(y)).sort((a, b) => Number(b) - Number(a))
-    const ordered = opts.year && years.includes(opts.year) ? [opts.year, ...years.filter((y) => y !== opts.year)] : years
+    // a beta installs next to the release in a folder of its own (2027_beta1): the plain year comes first, then the newest
+    const years = f.list(root).filter((y) => /^\d{4}(_\w+)?$/.test(y)).sort((a, b) => Number(b.slice(0, 4)) - Number(a.slice(0, 4)) || Number(a.length > 4) - Number(b.length > 4) || b.localeCompare(a, 'en', { numeric: true }))
+    const wanted = years.filter((y) => opts.year && y.startsWith(opts.year))
+    const ordered = [...wanted, ...years.filter((y) => !wanted.includes(y))]
     for (const y of ordered) {
       const jdk = sep.join(root, y, 'jdk')
       if (f.exists(sep.join(jdk, 'bin', exeName(platform)))) return jdk

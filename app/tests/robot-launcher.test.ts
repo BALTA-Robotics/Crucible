@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { RobotLauncher, simulateCommand } from '../src/main/robot'
 
 describe('RobotLauncher', () => {
@@ -64,5 +67,13 @@ describe('RobotLauncher', () => {
     expect(c.env.CRUCIBLE_BRIDGE).toBe('1')
     expect(c.args.join(' ')).toContain('simulateJava')
     expect(c.args.join(' ')).toContain('--no-daemon')
+  })
+
+  it('starts a WPILib 2027 project with run: GradleRIO 2027 has no simulateJava', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'robot-2027-'))
+    fs.writeFileSync(path.join(dir, 'build.gradle'), 'plugins {\n  id "java"\n  id "org.wpilib.GradleRIO" version "2027.1-1.1-beta"\n}')
+    expect(simulateCommand(true, {}, dir).args).toContain('run')
+    fs.writeFileSync(path.join(dir, 'build.gradle'), 'plugins {\n  id "edu.wpi.first.GradleRIO" version "2026.2.1"\n}')
+    expect(simulateCommand(true, {}, dir).args).toContain('simulateJava')
   })
 })

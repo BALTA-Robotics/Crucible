@@ -30,7 +30,7 @@ async function portFree(port: number): Promise<void> {
 async function runScript(label: string, endTime: number, speed: number): Promise<RunResult> {
   const dir = resolveRobotDir(path.resolve(__dirname, '..'))
   const lines: string[] = []
-  const cmd = simulateCommand()
+  const cmd = simulateCommand(false, {}, dir)
   const launcher = new RobotLauncher({ cwd: dir!, command: cmd.command, args: cmd.args, env: { ...cmd.env, CRUCIBLE_MODE: 'lockstep' }, onLog: (l) => lines.push(l), onExit: () => {} })
   let session: BridgeSession | null = null
   const hashes: string[] = []

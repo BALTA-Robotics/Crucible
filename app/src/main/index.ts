@@ -63,7 +63,7 @@ async function startRobot(lockstep?: boolean, envText?: string): Promise<Record<
   const checks = await robotPreflight(dir, lockstep === true)
   if (preflightBlocks(checks)) return { ok: false, message: checks.filter((c) => c.status === 'fail').map((c) => c.detail)[0] ?? 'cannot start', checks, portsBusy: checks.some((c) => c.id === 'ports' && c.status === 'fail') }
   // WPILib's own JDK (or the javaHome from crucible.config.json) runs Gradle; variables the user typed on the Robot tab still win
-  const { command, args, env } = simulateCommand(lockstep === true, { ...(java.home ? { JAVA_HOME: java.home } : {}), ...parseEnvText(envText ?? '').env })
+  const { command, args, env } = simulateCommand(lockstep === true, { ...(java.home ? { JAVA_HOME: java.home } : {}), ...parseEnvText(envText ?? '').env }, dir)
   const envProblems = parseEnvText(envText ?? '').problems
   await runLog?.close()
   runLog = new RunLog(join(userDir(), 'logs'))
