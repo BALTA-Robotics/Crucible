@@ -36,7 +36,7 @@ interface Sample { t: number; pos: number; roller: number }
 async function record(lockstep: boolean): Promise<Sample[]> {
   const PRESS = 1.8
   const dir = resolveRobotDir(path.resolve(__dirname, '..'))
-  const cmd = simulateCommand(lockstep)
+  const cmd = simulateCommand(lockstep, {}, dir)
   const lines: string[] = []
   const launcher = new RobotLauncher({ cwd: dir!, command: cmd.command, args: cmd.args, env: cmd.env, onLog: (l) => lines.push(l), onExit: () => {} })
   let session: BridgeSession | null = null

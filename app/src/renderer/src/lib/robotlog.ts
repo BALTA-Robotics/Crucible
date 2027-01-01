@@ -21,13 +21,13 @@ export function classifyLine(line: string): LogLevel {
 
 export type LogSource = 'build' | 'robot' | 'app'
 
-/** Splits output into what the build printed and what the robot program printed: the robot starts at `> Task :simulateJava` / its startup banner. */
+/** Splits output into what the build printed and what the robot program printed: the robot starts at `> Task :simulateJava` (`:run` from WPILib 2027 on) / its startup banner. */
 export class SourceTracker {
   private running = false
   reset(): void { this.running = false }
   next(line: string): 'build' | 'robot' {
     if (this.running) return 'robot'
-    if (/^> Task :simulateJava\b/.test(line) || /Robot program starting/i.test(line)) this.running = true
+    if (/^> Task :(?:simulateJava|run)\b/.test(line) || /Robot program starting/i.test(line)) this.running = true
     return 'build'
   }
 }

@@ -5,12 +5,21 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+// @ts-expect-error a plain script without types
+import { libFolder } from '../scripts/sync-robot-lib.mjs'
+
 const script = path.resolve(__dirname, '../scripts/integrate-robot.mjs')
 
 function run(dir: string, ...args: string[]): string {
   const r = spawnSync(process.execPath, [script, dir, ...args], { encoding: 'utf8' })
   if (r.status !== 0) throw new Error(`integrate failed: ${r.stdout}${r.stderr}`)
   return r.stdout
+}
+
+/** The same project after the move to WPILib 2027. */
+function to2027(dir: string): string {
+  fs.writeFileSync(path.join(dir, 'build.gradle'), fs.readFileSync(path.join(dir, 'build.gradle'), 'utf8').replace('id "java"', 'id "java"; id "org.wpilib.GradleRIO" version "2027.1.1"'))
+  return dir
 }
 
 function fixture(): string {
@@ -62,6 +71,30 @@ describe('integrate-robot', () => {
     expect(run(dir)).not.toContain('[todo]')
   })
 
+  it('gives a WPILib 2027 project the 2027 library', () => {
+    const dir = to2027(fixture())
+    expect(run(dir)).toContain('WPILib: 2027 or newer')
+    run(dir, '--apply')
+    const java = (f: string): string => fs.readFileSync(path.join(dir, 'src/main/java/team/robot', f), 'utf8')
+    expect(java('Robot.java')).toContain('import org.wpilib.framework.RobotBase;')
+    for (const f of ['SimBridge', 'FrameCodec', 'WsServer', 'EmuTalon', 'EmuSwerve']) {
+      expect(java(`lib/simbridge/${f}.java`)).toContain('package team.robot.lib.simbridge;')
+      expect(java(`lib/simbridge/${f}.java`)).not.toMatch(/edu\.wpi\.first|fasterxml/) // neither comes with WPILib 2027
+    }
+    expect(java('lib/TalonFXSim.java')).not.toContain('edu.wpi.first')
+    expect(run(dir)).not.toContain('[todo]')
+  })
+
+  it('replaces the 2026 library in a project that has moved to 2027', () => {
+    const dir = fixture()
+    run(dir, '--apply')
+    to2027(dir)
+    expect(run(dir)).toContain('[todo] replace the bridge library')
+    run(dir, '--apply')
+    expect(fs.readFileSync(path.join(dir, 'src/main/java/team/robot/lib/simbridge/SimBridge.java'), 'utf8')).toContain('import org.wpilib.')
+    expect(run(dir)).not.toContain('[todo] replace')
+  })
+
   it('--remove takes the block and the guard out', () => {
     const dir = fixture()
     run(dir, '--apply')
@@ -75,9 +108,10 @@ describe('robot-lib copy', () => {
   it('matches the sources in the OffSeason robot project (node scripts/sync-robot-lib.mjs refreshes it)', () => {
     const src = path.resolve(__dirname, '../../../OffSeasonCode/OffSeasonCode/src/main/java/frc/robot')
     if (!fs.existsSync(src)) return // the robot project is not next to this repository
+    const gradle = fs.readFileSync(path.join(src, '../../../../../build.gradle'), 'utf8')
     for (const f of ['lib/simbridge/FrameCodec.java', 'lib/simbridge/SimBridge.java', 'lib/simbridge/WsServer.java', 'lib/simbridge/EmuTalon.java', 'lib/simbridge/EmuSwerve.java', 'lib/TalonFXSim.java']) {
       const a = fs.readFileSync(path.join(src, f), 'utf8').replace(/\r\n/g, '\n')
-      const b = fs.readFileSync(path.resolve(__dirname, '../../robot-lib/java', f), 'utf8')
+      const b = fs.readFileSync(path.resolve(__dirname, '../../robot-lib', libFolder(f, gradle), f), 'utf8')
       expect(b, f).toBe(a)
     }
   })

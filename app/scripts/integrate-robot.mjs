@@ -1,4 +1,4 @@
-// Adds the BALTA Crucible bridge to an existing FRC robot project (Java, WPILib 2026, CTRE Phoenix 6 swerve from Tuner X).
+// Adds the BALTA Crucible bridge to an existing FRC robot project (Java, WPILib 2026 or 2027, CTRE Phoenix 6 swerve from Tuner X).
 //   node scripts/integrate-robot.mjs <robot project folder>                 check: shows what is there and what would change (changes nothing)
 //   node scripts/integrate-robot.mjs <robot project folder> --apply         copies the library in and adds one block to the code that creates the drivetrain
 //   options: --package frc.robot   base Java package of the robot project (default: read from Robot.java)
@@ -15,6 +15,8 @@ const repo = path.resolve(here, '..', '..')
 // the library sits next to this script when installed with the app, or in robot-lib/ of the repository
 const libRoot = [path.join(here, 'robot-lib', 'java'), path.join(repo, 'robot-lib', 'java')].find((p) => fs.existsSync(p)) ?? path.join(repo, 'robot-lib', 'java')
 const LIB_FILES = ['lib/simbridge/FrameCodec.java', 'lib/simbridge/SimBridge.java', 'lib/simbridge/WsServer.java', 'lib/simbridge/EmuTalon.java', 'lib/simbridge/EmuSwerve.java', 'lib/TalonFXSim.java']
+// WPILib 2027 renamed its packages and much of the API: these files have a 2027 version, the others are the same for every year
+const LIB_2027 = ['lib/simbridge/SimBridge.java', 'lib/simbridge/EmuTalon.java', 'lib/simbridge/EmuSwerve.java', 'lib/TalonFXSim.java']
 const MARK = 'BALTA Crucible'
 
 const args = process.argv.slice(2)
@@ -74,14 +76,18 @@ const simThreadGuarded = simThreadFound && /isSimulation\(\)\s*&&\s*!SimBridge\.
 // the simulation GUI would overwrite the app's joystick and Driver Station data every frame, so it stays off while the bridge is on
 const gradleFile = path.join(project, 'build.gradle')
 const gradleText = fs.existsSync(gradleFile) ? fs.readFileSync(gradleFile, 'utf8') : ''
+const is2027 = /org\.wpilib\.GradleRIO/.test(gradleText)
 const GUI_ON = /^([ \t]*)wpi\.sim\.addGui\(\)\.defaultEnabled\s*=\s*true[ \t]*$/m
 const guiFound = GUI_ON.test(gradleText)
 const guiGuarded = /defaultEnabled\s*=\s*!"1"\.equals\(System\.getenv\("CRUCIBLE_BRIDGE"\)\)/.test(gradleText)
-const alreadyLib = fs.existsSync(path.join(pkgDir, 'lib', 'simbridge', 'SimBridge.java'))
+const libFile = path.join(pkgDir, 'lib', 'simbridge', 'SimBridge.java')
+const hasLib = fs.existsSync(libFile)
+const alreadyLib = hasLib && /^import org\.wpilib\./m.test(text(libFile)) === is2027 // a project moved to 2027 still has the 2026 library
 const integrated = telemetryHits.some((x) => text(x.f).includes('SimBridge.installSwerve'))
 
 console.log(`Robot project: ${project}`)
-console.log(`Base package: ${pkg}\n`)
+console.log(`Base package: ${pkg}`)
+console.log(`WPILib: ${is2027 ? '2027 or newer' : '2026 or older'}\n`)
 console.log('Check:')
 ok(`Robot.java at ${path.relative(project, robotFile)}`)
 if (tunerHasModules) ok(`Tuner X constants at ${path.relative(javaSrc, tunerFile)} (FrontLeft ... BackRight)`); else warn('TunerConstants with FrontLeft/FrontRight/BackLeft/BackRight not found: the swerve step needs the four module constants (see docs/ROBOT_INTEGRATION.md)')
@@ -90,7 +96,7 @@ if (telemetryHits.length) ok(`drivetrain created and in scope in ${path.relative
 if (simThreadFound) simThreadGuarded ? ok("the drivetrain's own simulation thread is off while the bridge is on") : todo("switch off the template's drivetrain simulation thread while the bridge is on (it would move the wheels a second time)")
 else if (drivetrainFile) warn("startSimThread() call not found in the drivetrain class: make sure CTRE's built-in drivetrain simulation does not run when SimBridge.isEnabled()")
 if (guiGuarded) ok('build.gradle keeps the simulation GUI off while the bridge is on'); else if (guiFound) todo('build.gradle: keep the simulation GUI off while the bridge is on (it would overwrite the app joystick data)'); else warn('build.gradle has no `wpi.sim.addGui().defaultEnabled = true` line: if you use the simulation GUI, keep it off when CRUCIBLE_BRIDGE=1')
-alreadyLib ? ok('library already in the project') : todo('copy the bridge library into the project')
+alreadyLib ? ok('library already in the project') : todo(hasLib ? "replace the bridge library: the project has the one of another WPILib version" : 'copy the bridge library into the project')
 integrated ? ok('bridge block already in the code') : todo('add the bridge block next to the registerTelemetry line')
 console.log(`\nMechanisms: ${talons.length} \`new TalonFX(...)\` found (the swerve modules are handled by the block above; the rest need TalonFXSim):`)
 for (const t of talons.slice(0, 20)) console.log(`  ${t.f}: TalonFX(${t.id})`)
@@ -118,7 +124,8 @@ if (!fs.existsSync(libRoot)) fail('robot-lib/ is missing from the Crucible repos
 for (const f of LIB_FILES) {
   const dest = path.join(pkgDir, f)
   fs.mkdirSync(path.dirname(dest), { recursive: true })
-  const code = text(path.join(libRoot, f)).replace(/\bfrc\.robot\./g, `${pkg}.`).replace(/^package frc\.robot/m, `package ${pkg}`)
+  const from = is2027 && LIB_2027.includes(f) ? path.join(libRoot, '..', 'java-2027') : libRoot
+  const code = text(path.join(from, f)).replace(/\bfrc\.robot\./g, `${pkg}.`).replace(/^package frc\.robot/m, `package ${pkg}`)
   saveBackup(dest)
   fs.writeFileSync(dest, code)
 }
@@ -166,7 +173,8 @@ if (!integrated) {
   s = s.replace(hit.m[0], hit.m[0] + block)
   // imports (only what is missing)
   const imports = []
-  if (!/import\s+edu\.wpi\.first\.wpilibj\.RobotBase\s*;/.test(s)) imports.push('import edu.wpi.first.wpilibj.RobotBase;')
+  const robotBase = is2027 ? 'org.wpilib.framework.RobotBase' : 'edu.wpi.first.wpilibj.RobotBase'
+  if (!s.includes(`import ${robotBase};`)) imports.push(`import ${robotBase};`)
   if (!new RegExp(`import\\s+${pkg.replace(/\./g, '\\.')}\\.lib\\.simbridge\\.SimBridge\\s*;`).test(s)) imports.push(`import ${pkg}.lib.simbridge.SimBridge;`)
   if (tunerHasModules && !/import\s+[\w.]*TunerConstants\s*;/.test(s) && path.dirname(hit.f) !== path.dirname(tunerFile)) {
     const tpkg = (text(tunerFile).match(/^\s*package\s+([\w.]+)\s*;/m) ?? [])[1]

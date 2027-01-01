@@ -38,6 +38,11 @@ describe('robot log line classification', () => {
 })
 
 describe('build / robot output split', () => {
+  it('a WPILib 2027 robot starts at the run task', () => {
+    const t = new SourceTracker()
+    expect(['> Task :compileJava', '> Task :run', 'robot says hi'].map((l) => t.next(l))).toEqual(['build', 'build', 'robot'])
+  })
+
   it('everything before the simulateJava task is build output, from there on it is the robot', () => {
     const t = new SourceTracker()
     expect(['> Task :compileJava', '> Task :processResources', '> Task :simulateJava', 'robot says hi', '> Task :other'].map((l) => t.next(l))).toEqual(['build', 'build', 'build', 'robot', 'robot'])

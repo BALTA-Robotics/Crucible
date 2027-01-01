@@ -2,11 +2,12 @@
 // WebSocket (and a fake NetworkTables server for the component poses).
 import { afterEach, describe, expect, it } from 'vitest'
 import { Engine } from '../src/engine/engine'
+import { swapOrigin, swapOrigin3d, topicsAreCentered } from '../src/engine/bridge/origin'
 import { BridgeSession } from '../src/engine/bridge/session'
 import {
   decodeFromApp, decodeToApp, encodeDs, encodeFromApp, encodeJoystick, encodePoseSeed, encodeToApp,
 } from '../src/engine/bridge/frames'
-import { MSG_DS, MSG_FROM_APP, MSG_HELLO, MSG_JOYSTICK, MSG_POSE_SEED, MSG_STATS, MSG_TO_APP } from '../src/engine/bridge/ws-transport'
+import { MSG_DS, MSG_FROM_APP, MSG_HELLO, MSG_JOYSTICK, MSG_POSE_SEED, MSG_STATS, MSG_TO_APP, MSG_VISION } from '../src/engine/bridge/ws-transport'
 import { OFFSEASON, OFFSEASON_DRIVETRAIN, OFFSEASON_HALF } from '../src/robots/offseason'
 import { createRebuiltGame } from '../src/games/rebuilt'
 import { FakeNtServer } from './helpers/fake-nt-server'
@@ -54,6 +55,41 @@ function toApp(seq: number, simTime: number, volts: Record<number, number>, flag
 
 const sendToApp = (seq: number, simTime: number, volts: Record<number, number> = {}, flags: Record<number, number> = {}): void =>
   robot!.send(MSG_TO_APP, toApp(seq, simTime, volts, flags))
+
+describe('field origin', () => {
+  const field = { length: 16, width: 8 }
+
+  it('turns a pose half way around the center of the field, and back', () => {
+    const p = swapOrigin({ x: 2, y: 1, yaw: 0 }, field)
+    expect([p.x, p.y, Math.abs(p.yaw)]).toEqual([6, 3, Math.PI])
+    expect(swapOrigin(swapOrigin({ x: 2, y: 1, yaw: 0.5 }, field), field)).toEqual({ x: 2, y: 1, yaw: expect.closeTo(0.5, 9) })
+    const yaw = 0.7
+    const q = swapOrigin3d([2, 1, 0.3, Math.cos(yaw / 2), 0, 0, Math.sin(yaw / 2)], field)
+    expect(q.slice(0, 3)).toEqual([6, 3, 0.3])
+    expect(Math.cos(2 * Math.atan2(q[6], q[3]))).toBeCloseTo(Math.cos(yaw + Math.PI), 9)
+    expect(Math.sin(2 * Math.atan2(q[6], q[3]))).toBeCloseTo(Math.sin(yaw + Math.PI), 9)
+  })
+
+  it('tells 2027 robot code from older code by its topics', () => {
+    expect(topicsAreCentered(['/DriverStation/IsRedAlliance'])).toBe(true)
+    expect(topicsAreCentered(['/AdvantageKit/DriverStation/RobotMode'])).toBe(true)
+    expect(topicsAreCentered(['/FMSInfo/IsRedAlliance', '/AdvantageKit/DriverStation/Autonomous'])).toBe(false)
+  })
+
+  it('sends poses as the robot measures them: from the blue corner, or from the center when its Hello says so', async () => {
+    const { engine } = await setup()
+    const poses = (): { x: number; y: number }[] => robot!.of(MSG_VISION).map((b) => JSON.parse(new TextDecoder().decode(b)).pose)
+    sendToApp(1, 0)
+    await until(() => poses().length > 0)
+    expect(poses()[0].x).toBeCloseTo(engine.robotGroundPose().x, 2)
+    robot!.send(MSG_HELLO, new TextEncoder().encode(JSON.stringify({ protocol: 0, fieldOrigin: 'center', devices: [] })))
+    await until(() => session!.status.helloDevices?.includes('center') === true)
+    const n = poses().length
+    for (let i = 2; i < 40 && poses().length === n; i++) { sendToApp(i, i * 0.02); await wait(10) }
+    expect(poses().at(-1)!.x).toBeCloseTo(100 - engine.robotGroundPose().x, 1)
+    expect(poses().at(-1)!.y).toBeCloseTo(100 - engine.robotGroundPose().y, 1)
+  })
+})
 
 describe('frame codec', () => {
   it('round-trips ToApp and FromApp and rejects garbage', () => {
