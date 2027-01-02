@@ -196,6 +196,16 @@ export class Engine {
   /** Moves the robot's start pose; it takes effect at the next reset() (a sweep puts the robot at many places in one run). */
   setStart(start: { x: number; y: number; yaw: number }): void { this.robotSpec = { ...this.robotSpec, start } }
 
+  /** Stands the robot somewhere else right now, at rest. Everything else on the field, the score and the clock go on. */
+  placeRobot(p: { x: number; y: number; yaw: number }): void {
+    this.robot.setTranslation({ x: p.x, y: p.y, z: this.robotSpec.half[2] }, true)
+    this.robot.setRotation(yawQuat(p.yaw), true)
+    this.robot.setLinvel({ x: 0, y: 0, z: 0 }, true)
+    this.robot.setAngvel({ x: 0, y: 0, z: 0 }, true)
+    this.drivetrain?.standAt(p.yaw)
+    this.driveForce = { fx: 0, fy: 0 }
+  }
+
   get robotAlliance(): Alliance { return this.robotSpec.alliance ?? 'blue' }
 
   /** The Game Data string the field system would send the robot now. */

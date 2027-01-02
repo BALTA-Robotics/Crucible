@@ -1,6 +1,6 @@
 # Bridge contract (protocol 0, as built)
 
-How the robot process and the app talk. Sections 1 to 8 are the original design; sections 9 to 15 record what each milestone actually built and where it differs (read those for the real layouts: the transport became a local WebSocket on port 5811 in M4, with NetworkTables kept for the component poses). Protocol version: **0**.
+How the robot process and the app talk. Sections 1 to 8 are the original design; sections 9 to 16 record what each milestone actually built and where it differs (read those for the real layouts: the transport became a local WebSocket on port 5811 in M4, with NetworkTables kept for the component poses). Protocol version: **0**.
 
 **Message types on the WebSocket (section numbers in brackets):** 1 `ToApp` robot to app (3, 10), 2 `FromApp` app to robot (3, 10), 3 Control / Driver Station incl. Game Data (4, 12), 4 joystick (4), 5 pose seed (10), 6 hello, UTF-8 JSON (10), 7 stats, round trip (10), 8 Step, lockstep (14), 9 vision, UTF-8 JSON (15; with the camera off it carries the exact pose).
 
@@ -323,3 +323,17 @@ ready), and a debounced feeder jam check (the 40 A threshold tripped on the star
 - **Pose error:** standard deviation 1 cm + 1 cm per metre squared of mean tag distance, yaw 1 degree + 0.5 degree per metre, divided by the square root of the number of tags, times the Error slider (0 exact, 1 typical, up to 3).
 - **Assumed, not official:** the tag layout (four tags around each HUB, three on each alliance wall, ids 1 to 14) and the camera mounting. Both are in `src/engine/vision.ts` (`TAGS`, `DEFAULT_CAMERA`) to be replaced with the real ones.
 - **Robot side:** `SimBridge` reads message 9 and calls `addVisionMeasurement` on the pose estimator (`EmuSwerve.visionPose` in lockstep, the CTRE drivetrain in real-time mode) with the message's standard deviations, stamped with the current time. Measured on the OffSeason robot pushing into the HUB for 8 s: without it the robot code's pose ended at x 26.6 m while the physics held 3.6 m; with it the two agreed to 1 mm.
+
+## 16. Balta Trace: putting the robot at the start of a path (app side only)
+
+Balta Trace asks the robot to stand at the start of a path with two NetworkTables topics. Robot code with its `BaltaTraceBridge` resets the pose estimate, but in the sim
+the robot itself has to move too: the exact pose of section 15 would put the estimate back. The app therefore listens to the same topics (`app/src/engine/bridge/trace-link.ts`).
+
+| Topic | Type | Direction | Notes |
+|---|---|---|---|
+| `/BaltaTrace/Target` | double[] | Balta Trace to robot and app | x m, y m, heading in degrees, in the robot code's field coordinates (section 1) |
+| `/BaltaTrace/Request` | string | Balta Trace to robot and app | `<n> reset`; the app ignores every other request |
+| `/BaltaTrace/Sim` | string | app to Balta Trace | `ready`, `robot moved to ...` or `refused: ...`; published while a sim with robot code runs, so Balta Trace knows that a reset works without `BaltaTraceBridge` |
+
+On a reset the robot is put down at rest at the target; the FUEL, the score and the clock go on. Wheel positions do not jump, and the pose seed follows as after a Reset.
+A request that arrives within 0.3 s of connecting is the server repeating an old one and is ignored.

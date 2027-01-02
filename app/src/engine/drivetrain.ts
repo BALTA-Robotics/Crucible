@@ -125,6 +125,13 @@ export class Drivetrain {
    */
   setStartYaw(yaw: number): void { this.unwrappedYaw = yaw; this.lastYaw = yaw }
 
+  /** The robot was picked up and put down at `yaw`, at rest: the wheels stop where they are (their positions and steering angles do not jump). */
+  standAt(yaw: number): void {
+    for (const s of this.states) { s.wheelSpeed = 0; s.azimuthSpeed = 0; s.prevDriveRotorRps = 0; s.prevSteerRotorRps = 0; s.driveAccel = 0; s.steerAccel = 0 }
+    this.setStartYaw(yaw); this.lastOmega = 0
+    this.accX = 0; this.accY = 0; this.pitch = 0; this.roll = 0; this.pitchRate = 0; this.rollRate = 0
+  }
+
   /** Plain-data copy of the dynamic state, for snapshots. Applied voltages are inputs and are not part of it. */
   save(): unknown {
     return { states: this.states.map((s) => ({ ...s })), unwrappedYaw: this.unwrappedYaw, lastYaw: this.lastYaw, lastOmega: this.lastOmega, inertial: [this.accX, this.accY, this.pitch, this.roll, this.pitchRate, this.rollRate] }

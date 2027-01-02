@@ -101,5 +101,10 @@ export class FakeNtServer {
     this.socket?.write(frame(2, Buffer.from(encode([id, tsUs, 4, value]))))
   }
 
+  sendDoubles(topic: string, value: number[], tsUs: number): void {
+    const id = this.announce(topic, 'double[]')
+    this.socket?.write(frame(2, Buffer.from(encode([id, tsUs, 17, value]))))
+  }
+
   valuesFor(topic: string): ClientValue[] { return this.values.filter((v) => v.topic === topic) }
 }

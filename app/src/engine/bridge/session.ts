@@ -7,6 +7,7 @@ import type { Engine } from '../engine'
 import { checkAgainstHello, type RobotDefinition } from '../../robots/definition'
 import { decodeStruct } from '../../renderer/src/lib/structs'
 import { Nt4Raw } from './nt4raw'
+import { TraceLink } from './trace-link'
 import { DEFAULT_CAMERA, detectTags, estimatePose, NO_VISION, type Detection, type PoseEstimate, type VisionSettings } from '../vision'
 import { helloIsCentered, swapOrigin, type GroundPose } from './origin'
 import { applyFaults, batteryVoltage, DEFAULT_BATTERY, NO_FAULTS, Noise, type BatteryModel, type Faults } from './faults'
@@ -57,9 +58,12 @@ export interface LockstepOptions { dt: number; speed?: number }
  */
 const sessionBase = (): bigint => BigInt(Math.floor((performance.timeOrigin + performance.now()) * 1000))
 
+const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a))
+
 export class BridgeSession {
   private ws: WsTransport
   private nt: Nt4Raw | null = null
+  private trace: TraceLink | null = null
   private lastRobotTime: number | null = null
   private owed = 0
   private ctrlCounter = sessionBase() + 1n
@@ -130,6 +134,7 @@ export class BridgeSession {
     if (ports.nt !== null) {
       this.nt = new Nt4Raw(host, ports.nt ?? 5810)
       this.nt.subscribeRaw(COMPONENTS_TOPIC, (b) => { this.status.components = decodeStruct('struct:Pose3d[]', b) })
+      this.trace = new TraceLink(this.nt, (x, y, deg) => this.placeRobot(x, y, deg))
     }
   }
 
@@ -161,7 +166,7 @@ export class BridgeSession {
     this.fmsKey = key
     this.setDs({ enabled, autonomous: auto, test: false, matchTime, gameData })
   }
-  stop(): void { this.ws.stop(); this.nt?.stop(); this.status.connected = false }
+  stop(): void { this.ws.stop(); this.trace?.stop(); this.nt?.stop(); this.status.connected = false }
 
   // ---- control from the UI
 
@@ -188,6 +193,16 @@ export class BridgeSession {
 
   /** the robot runs WPILib 2027, which measures poses from the center of the field (its Hello message says so) */
   private centerOrigin = false
+
+  /** Stands the robot somewhere else, given as the robot code measures it, and tells the robot code. Returns why it cannot, or null. */
+  private placeRobot(x: number, y: number, headingDeg: number): string | null {
+    const p = this.forRobot({ x, y, yaw: wrapAngle((headingDeg * Math.PI) / 180) }) // half a turn about the center: the same function goes both ways
+    const field = this.engine.game.field()
+    if (p.x < 0 || p.y < 0 || p.x > field.length || p.y > field.width) return `that is outside the field of this game (${field.length.toFixed(1)} x ${field.width.toFixed(1)} m)`
+    this.engine.placeRobot(p)
+    this.seedPose()
+    return null
+  }
 
   /** A pose of the engine as the robot code measures it. */
   private forRobot<T extends GroundPose>(p: T): T { return this.centerOrigin ? swapOrigin(p, this.engine.game.field()) : p }

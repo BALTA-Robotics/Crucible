@@ -881,6 +881,8 @@ interface CrucibleHost {
   getRobotDir(): Promise<{ dir: string | null; recent: string[] }>
   setRobotDir(dir: string): Promise<{ ok: boolean; dir?: string; error?: string }>
   pickRobotDir(): Promise<{ ok: boolean; dir?: string; error?: string; canceled?: boolean }>
+  takeLaunchRequest(): Promise<{ dir?: string; error?: string; launchRobot: boolean } | null>
+  onLaunchRequested(cb: () => void): void
   openSource(file: string, line: number): Promise<{ ok: boolean; message: string }>
   listLogs(): Promise<{ name: string; size: number; mtime: number }[]>
   readLog(name: string): Promise<string | null>
@@ -911,6 +913,7 @@ let robotUp = false
 let launchedLockstep = false
 const exitWaiters: (() => void)[] = []
 const tracker = new SourceTracker()
+let launchRequests: () => Promise<void> = async () => {} // set when the desktop tools start, called once the page is ready
 let historyHost: CrucibleHost | null = null // set when the desktop tools start
 const host = (window as unknown as { crucibleHost?: CrucibleHost }).crucibleHost
 
@@ -942,13 +945,13 @@ modeEl.addEventListener('change', refreshRobot)
 let launching = false
 /** the last start was refused because an old robot simulation holds the robot's ports (shows the "Stop the old robot" button) */
 let portsBlocked = false
-async function launchRobot(): Promise<void> {
+async function launchRobot(withSim = false): Promise<void> {
   if (!host || launching) return
   launching = true
-  try { await launchRobotNow(host) } finally { launching = false }
+  try { await launchRobotNow(host, withSim) } finally { launching = false }
 }
 
-async function launchRobotNow(host: CrucibleHost): Promise<void> {
+async function launchRobotNow(host: CrucibleHost, withSim: boolean): Promise<void> {
   launchedLockstep = modeEl.value === 'lockstep'
   run.start(Date.now())
   paintRun()
@@ -966,7 +969,7 @@ async function launchRobotNow(host: CrucibleHost): Promise<void> {
   $<HTMLButtonElement>('free-ports').hidden = !portsBlocked
   refreshRobot()
   // the sim waits for the robot program to connect, so it can be started right away
-  if (r.ok && $<HTMLInputElement>('auto-sim').checked && modeEl.value !== 'script' && !sim.active) $('start-sim').click()
+  if (r.ok && (withSim || $<HTMLInputElement>('auto-sim').checked) && modeEl.value !== 'script' && !sim.active) $('start-sim').click()
 }
 
 async function stopRobot(): Promise<void> {
@@ -1040,6 +1043,24 @@ function setupDesktopRobotTools(h: CrucibleHost): void {
     $('notice').textContent = r.ok ? `Robot project: ${r.dir}` : (r.error ?? 'could not use that folder')
     await refreshDir()
   })
+  // started by another program with a robot folder (see src/main/launchargs.ts)
+  async function takeLaunchRequest(): Promise<void> {
+    const r = await h.takeLaunchRequest()
+    if (!r) return
+    showTab('robot')
+    await refreshDir()
+    const text = r.error ?? (r.dir ? `Robot project: ${r.dir}` : '')
+    if (text) { $('notice').textContent = text; robotLog.system(`[project] ${text}`) }
+    if (!r.launchRobot) return
+    if ((await h.robotStatus()).running) { if (!sim.active && modeEl.value !== 'script') $('start-sim').click(); return }
+    if (modeEl.value === 'script') { modeEl.value = 'robot'; modeEl.dispatchEvent(new Event('change')) }
+    // the real field: the test game's is a few meters, and the positions another app works with (Balta Trace's paths) are not on it
+    const gameSel = $<HTMLSelectElement>('game-select')
+    if (!sim.active && gameSel.value === 'test') { gameSel.value = 'rebuilt'; gameSel.dispatchEvent(new Event('change')) }
+    await launchRobot(true)
+  }
+  h.onLaunchRequested(() => { void takeLaunchRequest() })
+  launchRequests = takeLaunchRequest
   const checksEl = $('checks')
   const freeBtn = $<HTMLButtonElement>('free-ports')
   freeBtn.addEventListener('click', async () => {
@@ -1244,6 +1265,7 @@ updateTransportEnabled()
 renderTopicList()
 view.loadRobotModel().then((msg) => { $('notice').textContent = msg }).catch((e) => { $('notice').textContent = `Model failed: ${(e as Error).message}` })
 requestAnimationFrame(frame)
+void launchRequests()
 
 // exposed for debugging in the browser console and for automated checks
 ;(window as unknown as Record<string, unknown>).crucible = { store, view, plot, sim, openLogFile, seekTo, recorder, analysisView, fx, sweep, refStore, tune, mechHistory, readInput, get scenarioRun() { return scenarioRun }, get time() { return time } }

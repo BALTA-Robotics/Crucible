@@ -90,6 +90,22 @@ Robot-code details: the drivetrain, all seven Talon mechanisms and the swerve ru
 
 **Lockstep (Mode B)** replaces the Talon firmware loops with a Java emulation (`EmuTalon`) and the swerve control with `EmuSwerve`, so two runs of the same timed inputs give the same physics state at every sample, at 1.5x (1 ms step) to about 4x (5 ms) real time. The robot's own vision subsystem is off in this mode; the pose comes from the app's message instead. Scripted runs tie inputs to the sim clock with `session.at(simTime, fn)`. The robot accepts one app at a time (the newest connection wins).
 
+### Starting it from another app
+
+Another program (a team app, a shortcut, a script) can say what to open:
+
+```bash
+./BALTA-Crucible --robot-dir=/path/to/robot-project --launch-robot
+```
+
+- `--robot-dir`: the robot project folder (with `gradlew`), or a folder with exactly one robot project right inside it. It is remembered like a folder picked with *Choose…*.
+- `--launch-robot`: starts the robot code (real time) and the sim at once, on the REBUILT field when the test game was selected.
+- The app runs once at a time: starting it again brings the window to the front and passes it the options. The folder cannot change while the robot code of another project runs; the app says so.
+
+### With Balta Trace
+
+[Balta Trace](https://github.com/BALTA-Robotics/balta-trace) connects to the running robot code like to a real robot (robot address `localhost`): it shows the simulated robot live, records it, and runs autos on it. Its **Reset pose** and **Back to start** buttons move the simulated robot itself to the start ([NT_CONTRACT](../docs/NT_CONTRACT.md) section 16). Use the REBUILT game: the test game's field is too small for most paths.
+
 ## Analysis tab
 
 - **Match summary:** score, breakdown (Auto / Teleop / Endgame / Fouls), shots and accuracy, pickups, pickup-to-launch times, distance, top speed, impacts, fouls with the rule broken, a pickup-to-launch histogram, a shot map (scored / missed, aim lines, the robot's path) and the event feed with filters. A summary opens when a match ends (switch it off with the box in the tab).
