@@ -107,6 +107,12 @@ export function resolveRobotDir(appRoot: string, configDirs: string[] = []): str
 /** The Gradle task that runs the robot code on this computer: GradleRIO 2027 removed simulateJava in favour of run. */
 export const simulateTask = (year: string | null): string => (year !== null && Number(year) >= 2027 ? 'run' : 'simulateJava')
 
+/** Whether gradlew can be started as it is. A project committed from Windows, or unpacked from a zip, has lost the executable mark on Linux and macOS: sh runs it then. */
+function runnable(robotDir: string | null): boolean {
+  if (robotDir === null) return true
+  try { fs.accessSync(path.join(robotDir, 'gradlew'), fs.constants.X_OK); return true } catch { return false }
+}
+
 /** The command that runs the robot sim of the project in robotDir with the Crucible bridge on. --no-daemon keeps the whole thing in one process tree. */
 export function simulateCommand(lockstep = false, extraEnv: Record<string, string> = {}, robotDir: string | null = null): { command: string; args: string[]; env: Record<string, string> } {
   // lockstep (Mode B): the robot's clock and Talon/swerve emulation run under the app's control (docs/NT_CONTRACT.md section 14).
@@ -118,7 +124,8 @@ export function simulateCommand(lockstep = false, extraEnv: Record<string, strin
   const task = simulateTask(projectWpilibYear(robotDir))
   return process.platform === 'win32'
     ? { command: 'cmd.exe', args: ['/c', '.\\gradlew.bat', task, '--no-daemon', '--console=plain'], env }
-    : { command: './gradlew', args: [task, '--no-daemon', '--console=plain'], env }
+    : runnable(robotDir) ? { command: './gradlew', args: [task, '--no-daemon', '--console=plain'], env }
+      : { command: 'sh', args: ['./gradlew', task, '--no-daemon', '--console=plain'], env }
 }
 
 // ---------------------------------------------------------------- project choice, environment, sources
