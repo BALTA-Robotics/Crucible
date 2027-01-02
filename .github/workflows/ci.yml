@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [ui-analysis, ui-batch1, ui-launcher, ui-launcher2, ui-layout, ui-quality, ui-replay, ui-sim, ui-team, ui-testing, ui-tune, ui-view, robot-ui]
+        suite: [ui-analysis, ui-batch1, ui-launcher, ui-launcher2, ui-layout, ui-live, ui-quality, ui-replay, ui-sim, ui-team, ui-testing, ui-tune, ui-view, robot-ui]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

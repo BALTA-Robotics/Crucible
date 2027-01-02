@@ -42,7 +42,7 @@ exports.launch = async (extraEnv = {}, opts = {}) => {
   const userData = opts.userData || require('fs').mkdtempSync(require('path').join(process.env.SP || require('os').tmpdir(), 'userdata-'))
   const app = await _electron.launch({
     executablePath: exports.APP + '/node_modules/electron/dist/electron',
-    args: ['--no-sandbox', '--user-data-dir=' + userData, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-sandbox', '--in-process-gpu', exports.APP],
+    args: ['--no-sandbox', '--user-data-dir=' + userData, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-sandbox', '--in-process-gpu', exports.APP, ...(opts.args || [])],
     cwd: exports.APP,
     env: { ...process.env, ...extraEnv },
   })
@@ -50,7 +50,7 @@ exports.launch = async (extraEnv = {}, opts = {}) => {
   const errors = []
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
   page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push('console: ' + m.text()) })
-  await page.waitForSelector('#start-sim', { timeout: 30000 })
+  await page.waitForSelector('#start-sim', { timeout: 30000, state: opts.args ? 'attached' : 'visible' }) // --live hides the panels
   await page.waitForFunction(() => !!window.crucible, null, { timeout: 60000 }) // the page's script sets this last; a slow runner shows the controls long before
   // The match-summary popup is modal: a sim that runs to its end on a slow machine would open it and block every later click. Suites that test the popup ask for it.
   if (!opts.popup) await page.evaluate(() => { const c = document.getElementById('an-popup'); if (c && c.checked) { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })) } })
