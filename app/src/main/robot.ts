@@ -107,6 +107,12 @@ export function resolveRobotDir(appRoot: string, configDirs: string[] = []): str
 /** The Gradle task that runs the robot code on this computer: GradleRIO 2027 removed simulateJava in favour of run. */
 export const simulateTask = (year: string | null): string => (year !== null && Number(year) >= 2027 ? 'run' : 'simulateJava')
 
+/** Whether gradlew can be started as it is. A project committed from Windows, or unpacked from a zip, has lost the executable mark on Linux and macOS: sh runs it then. */
+function runnable(robotDir: string | null): boolean {
+  if (robotDir === null) return true
+  try { fs.accessSync(path.join(robotDir, 'gradlew'), fs.constants.X_OK); return true } catch { return false }
+}
+
 /** The command that runs the robot sim of the project in robotDir with the Crucible bridge on. --no-daemon keeps the whole thing in one process tree. */
 export function simulateCommand(lockstep = false, extraEnv: Record<string, string> = {}, robotDir: string | null = null): { command: string; args: string[]; env: Record<string, string> } {
   // lockstep (Mode B): the robot's clock and Talon/swerve emulation run under the app's control (docs/NT_CONTRACT.md section 14).
@@ -118,7 +124,8 @@ export function simulateCommand(lockstep = false, extraEnv: Record<string, strin
   const task = simulateTask(projectWpilibYear(robotDir))
   return process.platform === 'win32'
     ? { command: 'cmd.exe', args: ['/c', '.\\gradlew.bat', task, '--no-daemon', '--console=plain'], env }
-    : { command: './gradlew', args: [task, '--no-daemon', '--console=plain'], env }
+    : runnable(robotDir) ? { command: './gradlew', args: [task, '--no-daemon', '--console=plain'], env }
+      : { command: 'sh', args: ['./gradlew', task, '--no-daemon', '--console=plain'], env }
 }
 
 // ---------------------------------------------------------------- project choice, environment, sources
@@ -136,9 +143,19 @@ export function writeConfig(dir: string, patch: Record<string, unknown>): void {
 
 export const hasGradlew = (dir: string): boolean => fs.existsSync(path.join(dir, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew'))
 
+/** The robot project in a folder: the folder itself, or the only folder right inside it that has gradlew (a repository often keeps the project one level down). */
+export function projectIn(dir: string): string {
+  if (hasGradlew(dir)) return dir
+  try {
+    const inside = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.') && hasGradlew(path.join(dir, e.name)))
+    if (inside.length === 1) return path.join(dir, inside[0].name)
+  } catch { /* not readable: the caller's check says so */ }
+  return dir
+}
+
 /** Remembers a robot project folder the user picked (in the user's settings folder, which wins over the app folder): checks it has gradlew, keeps the last five. */
 export function chooseRobotDir(userData: string, dir: string): { ok: true; dir: string } | { ok: false; error: string } {
-  const abs = path.resolve(dir)
+  const abs = projectIn(path.resolve(dir))
   if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) return { ok: false, error: `${abs} is not a folder` }
   if (!hasGradlew(abs)) return { ok: false, error: `no ${process.platform === 'win32' ? 'gradlew.bat' : 'gradlew'} in ${abs}: pick the robot project folder (the one with build.gradle)` }
   const recent = [abs, ...recentRobotDirs(userData).filter((d) => d !== abs)].slice(0, 5)

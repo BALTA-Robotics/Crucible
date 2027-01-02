@@ -8,6 +8,9 @@ contextBridge.exposeInMainWorld('crucibleHost', {
   getRobotDir: (): Promise<{ dir: string | null; recent: string[] }> => ipcRenderer.invoke('robot:getDir'),
   setRobotDir: (dir: string): Promise<unknown> => ipcRenderer.invoke('robot:setDir', dir),
   pickRobotDir: (): Promise<unknown> => ipcRenderer.invoke('robot:pickDir'),
+  /** what another program asked for when it started the app (once; null when nothing is waiting) */
+  takeLaunchRequest: (): Promise<{ dir?: string; error?: string; launchRobot: boolean } | null> => ipcRenderer.invoke('robot:launchRequest'),
+  onLaunchRequested: (cb: () => void): void => { ipcRenderer.on('robot:launchRequested', () => cb()) },
   openSource: (file: string, line: number): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('robot:openSource', file, line),
   listLogs: (): Promise<{ name: string; size: number; mtime: number }[]> => ipcRenderer.invoke('log:list'),
   readLog: (name: string): Promise<string | null> => ipcRenderer.invoke('log:read', name),
@@ -32,6 +35,7 @@ contextBridge.exposeInMainWorld('crucibleHost', {
   apiNewToken: (): Promise<{ enabled: boolean; listening: boolean; token: string; port: number; error: string }> => ipcRenderer.invoke('api:newToken'),
   onApiRequest: (cb: (id: number, command: { action: string }) => void): void => { ipcRenderer.on('api:request', (_e, m: { id: number; command: { action: string } }) => cb(m.id, m.command)) },
   apiRespond: (id: number, ok: boolean, payload: unknown): void => { ipcRenderer.send('api:response', id, ok, payload) },
+  onOpenLive: (cb: (host: string) => void): void => { ipcRenderer.on('live:open', (_e, host: string) => cb(host)) },
   stopRobot: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('robot:stop'),
   robotStatus: (): Promise<{ running: boolean }> => ipcRenderer.invoke('robot:status'),
   onRobotLog: (cb: (line: string) => void): void => { ipcRenderer.on('robot:log', (_e, line: string) => cb(line)) },

@@ -62,6 +62,14 @@ describe('RobotLauncher', () => {
     expect(Date.now() - t0).toBeLessThan(2500)
   })
 
+  it.skipIf(process.platform === 'win32')('runs a gradlew that lost its executable mark through sh', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'crucible-gradlew-'))
+    fs.writeFileSync(path.join(dir, 'gradlew'), '#!/bin/sh\n', { mode: 0o644 })
+    expect(simulateCommand(false, {}, dir)).toMatchObject({ command: 'sh', args: ['./gradlew', 'simulateJava', '--no-daemon', '--console=plain'] })
+    fs.chmodSync(path.join(dir, 'gradlew'), 0o755)
+    expect(simulateCommand(false, {}, dir).command).toBe('./gradlew')
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
   it('builds the simulate command with the bridge enabled and no daemon', () => {
     const c = simulateCommand()
     expect(c.env.CRUCIBLE_BRIDGE).toBe('1')

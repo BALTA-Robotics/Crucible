@@ -42,6 +42,7 @@ If Electron reports "Electron uninstall", its binary was not downloaded; run `no
 The side panel has five tabs (keys 1 to 5): **Session** (the sim: game, opponent, alliance, start position, step, seed, presets, data), **Robot** (launch the robot code, log, testing tools), **Topics** (the signals to plot), **Analysis** and **Tune**.
 
 - **Live:** start the robot sim (`./gradlew simulateJava`, or `./gradlew run` with WPILib 2027), enter the host (default `127.0.0.1`) and press Connect. The app subscribes to every topic on port 5810 and reconnects by itself.
+- **Live view next to Balta Trace:** start the app with `--live` (this computer) or `--live=<robot address>` and it opens in the live view and shows the robot that Balta Trace is driving, its practice robot included. A running app switches to the live view. Without a robot model a box stands in for the robot.
 - **Log:** Open log… (the last eight are under **Recent files**) or drop a `.wpilog` on the window. Space plays and pauses, the slider and a click on the plot seek. Truncated logs (power loss) open with every complete record.
 - **3D view:** the robot pose and the component poses follow the two pickers in the top left (chosen automatically: `Swerve/Pose`, `Mechanism3d/Components`). Orbit with the left mouse button, pan with the right one.
 - **Plot:** click a numeric topic to add or remove it; each line is decimated to 6000 points. **CSV** and **PNG** export every sample or the chart.
@@ -89,6 +90,22 @@ Driving the robot (sim with robot code): **W S** forward and back, **A D** straf
 Robot-code details: the drivetrain, all seven Talon mechanisms and the swerve run under the app's physics, defined in `robots/offseason/robot.yaml` (the readout lists any mechanism the robot has that the file does not). Drivetrain numbers come from `TunerConstants.java`; mass and friction are guesses until measured. Wheels that keep driving against a wall slip, so the robot's wheel odometry runs ahead of its real position (the app corrects the robot's pose estimator with its true pose, see Vision camera); the Pigeon gets the real tilt (the chassis acceleration is computed but Phoenix 6's `Pigeon2SimState` has no setter for it).
 
 **Lockstep (Mode B)** replaces the Talon firmware loops with a Java emulation (`EmuTalon`) and the swerve control with `EmuSwerve`, so two runs of the same timed inputs give the same physics state at every sample, at 1.5x (1 ms step) to about 4x (5 ms) real time. The robot's own vision subsystem is off in this mode; the pose comes from the app's message instead. Scripted runs tie inputs to the sim clock with `session.at(simTime, fn)`. The robot accepts one app at a time (the newest connection wins).
+
+### Starting it from another app
+
+Another program (a team app, a shortcut, a script) can say what to open:
+
+```bash
+./BALTA-Crucible --robot-dir=/path/to/robot-project --launch-robot
+```
+
+- `--robot-dir`: the robot project folder (with `gradlew`), or a folder with exactly one robot project right inside it. It is remembered like a folder picked with *Choose…*.
+- `--launch-robot`: starts the robot code (real time) and the sim at once, on the REBUILT field when the test game was selected.
+- The app runs once at a time: starting it again brings the window to the front and passes it the options. The folder cannot change while the robot code of another project runs; the app says so.
+
+### With Balta Trace
+
+[Balta Trace](https://github.com/BALTA-Robotics/balta-trace) connects to the running robot code like to a real robot (robot address `localhost`): it shows the simulated robot live, records it, and runs autos on it. Its **Reset pose** and **Back to start** buttons move the simulated robot itself to the start ([NT_CONTRACT](../docs/NT_CONTRACT.md) section 16). Use the REBUILT game: the test game's field is too small for most paths.
 
 ## Analysis tab
 

@@ -27,6 +27,9 @@ export class SceneView {
   private otherHalfZ: number[] = []
   private robotBox: THREE.LineSegments | null = null
   private captureBox: THREE.LineSegments | null = null
+  /** the live view's robot when there is no robot model */
+  private standIn: THREE.Group | null = null
+  private hasModel = false
   private components: THREE.Group[] = []
   private ro: ResizeObserver
   private sensorObjs: THREE.Object3D[] = []
@@ -117,6 +120,8 @@ export class SceneView {
     } catch { return 'No robot model found.' }
     const body = await load('model.glb')
     this.robot.add(body)
+    this.hasModel = true
+    if (this.standIn) this.standIn.visible = false
     const n = info.components?.length ?? 0
     for (let i = 0; i < n; i++) {
       const holder = new THREE.Group()
@@ -273,10 +278,25 @@ export class SceneView {
     }
     this.scene.add(g)
     this.simGroup = g
+    this.addStandIn()
     this.controls.target.set(field.length / 2, field.width / 2, 0)
     this.camera.position.set(field.length / 2, -field.width * 0.9, field.width * 1.1)
     this.controls.update()
     this.attachFieldModel()
+  }
+
+  /** A robot-sized box with its front marked, drawn until (or unless) a robot model is there. */
+  private addStandIn(): void {
+    const g = new THREE.Group()
+    g.name = 'stand-in'
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.86, 0.3), new THREE.MeshStandardMaterial({ color: 0xcb8e00, roughness: 0.8 }))
+    box.position.z = 0.2
+    const front = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }))
+    front.position.set(0.4, 0, 0.38)
+    g.add(box, front)
+    g.visible = !this.hasModel
+    this.robot.add(g)
+    this.standIn = g
   }
 
   clearSim(): void {
@@ -288,6 +308,7 @@ export class SceneView {
     this.cadField = false
     if (this.robotBox) { this.robot.remove(this.robotBox); this.robotBox = null }
     this.captureBox = null
+    if (this.standIn) { this.robot.remove(this.standIn); this.standIn = null }
     this.base.visible = true
   }
 
