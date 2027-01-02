@@ -42,6 +42,7 @@ If Electron reports "Electron uninstall", its binary was not downloaded; run `no
 The side panel has five tabs (keys 1 to 5): **Session** (the sim: game, opponent, alliance, start position, step, seed, presets, data), **Robot** (launch the robot code, log, testing tools), **Topics** (the signals to plot), **Analysis** and **Tune**.
 
 - **Live:** start the robot sim (`./gradlew simulateJava`, or `./gradlew run` with WPILib 2027), enter the host (default `127.0.0.1`) and press Connect. The app subscribes to every topic on port 5810 and reconnects by itself.
+- **Live view next to Balta Trace:** start the app with `--live` (this computer) or `--live=<robot address>` and it opens in the live view and shows the robot that Balta Trace is driving, its practice robot included. A running app switches to the live view. Without a robot model a box stands in for the robot.
 - **Log:** Open log… (the last eight are under **Recent files**) or drop a `.wpilog` on the window. Space plays and pauses, the slider and a click on the plot seek. Truncated logs (power loss) open with every complete record.
 - **3D view:** the robot pose and the component poses follow the two pickers in the top left (chosen automatically: `Swerve/Pose`, `Mechanism3d/Components`). Orbit with the left mouse button, pan with the right one.
 - **Plot:** click a numeric topic to add or remove it; each line is decimated to 6000 points. **CSV** and **PNG** export every sample or the chart.
