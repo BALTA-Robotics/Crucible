@@ -6,7 +6,7 @@ import { listLogs, readLog, RunLog } from './logstore'
 import { javaVersion, preflight, preflightBlocks } from './preflight'
 import { chooseJava } from './javahome'
 import { freeRobotPorts, portOwners, within } from './ports'
-import { chooseRobotDir, findSourceFile, openInEditor, parseEnvText, projectIn, readConfig, recentRobotDirs, resolveRobotDir, RobotLauncher, simulateCommand } from './robot'
+import { chooseRobotDir, findSourceFile, openInEditor, parseEnvText, readConfig, recentRobotDirs, resolveRobotDir, RobotLauncher, simulateCommand } from './robot'
 import { startStaticServer } from './static-server'
 import { RecentFiles } from './recent'
 import { checkForUpdate } from './update'
@@ -17,7 +17,6 @@ import { ApiServer, API_PORT, newToken, type ApiHandler } from './api'
 import { writeProjectReport } from './projectfiles'
 import { PLUGIN_FILE } from '../engine/plugin'
 import { diagWanted, startDiag } from './diag'
-import { cleanLaunchRequest, parseLaunchArgs, type LaunchRequest, type LaunchResult } from './launchargs'
 
 let win: BrowserWindow | null = null
 let launcher: RobotLauncher | null = null
@@ -104,18 +103,6 @@ ipcMain.handle('robot:pickDir', async () => {
   if (r.canceled || r.filePaths.length === 0) return { ok: false, canceled: true }
   return chooseRobotDir(userDir(), r.filePaths[0])
 })
-
-// what another program asked for on the command line (launchargs.ts): the folder is remembered like a picked one, and the page does the rest
-const launchRequest = parseLaunchArgs(process.argv, process.cwd())
-let launchResult: LaunchResult | null = null
-function applyLaunch(r: LaunchRequest): LaunchResult {
-  const out: LaunchResult = { launchRobot: r.launchRobot === true }
-  if (r.robotDir === undefined) return out
-  if ((launcher?.running || starting) && robotDir() !== projectIn(r.robotDir)) return { launchRobot: false, error: 'The robot code of another project is running: stop it, then open this one again' }
-  const c = chooseRobotDir(userDir(), r.robotDir)
-  return c.ok ? { ...out, dir: c.dir } : { launchRobot: false, error: c.error }
-}
-ipcMain.handle('robot:launchRequest', () => { const r = launchResult; launchResult = null; return r })
 
 /** Starts an editor command line; true when it started and did not fail straight away (an editor window can keep running). */
 function spawnEditor(commandLine: string): Promise<boolean> {
@@ -251,17 +238,12 @@ app.setName('BALTA Crucible')
 if (process.platform === 'win32') app.setAppUserModelId('com.balta.crucible')
 
 // one window at a time: a second launch brings the first to the front (two copies would fight over the robot bridge port)
-const gotLock = app.requestSingleInstanceLock({ ...launchRequest })
+const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) app.quit()
-app.on('second-instance', (_e, _argv, _cwd, data) => {
-  if (win) { if (win.isMinimized()) win.restore(); win.focus() }
-  const r = cleanLaunchRequest(data)
-  if (r) { launchResult = applyLaunch(r); send('robot:launchRequested', null) } // the page collects it, now or when it has loaded
-})
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus() } })
 
 app.whenReady().then(() => {
   if (!gotLock) return
-  if (launchRequest) launchResult = applyLaunch(launchRequest)
   void createWindow()
   if (diagWanted()) { const d = startDiag(() => win); console.log(`diagnostics log: ${d.file}`); app.on('before-quit', () => d.stop()) }
   void applyApi() // an API that was left on starts with the app

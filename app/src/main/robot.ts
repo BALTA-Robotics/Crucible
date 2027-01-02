@@ -136,19 +136,9 @@ export function writeConfig(dir: string, patch: Record<string, unknown>): void {
 
 export const hasGradlew = (dir: string): boolean => fs.existsSync(path.join(dir, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew'))
 
-/** The robot project in a folder: the folder itself, or the only folder right inside it that has gradlew (a repository often keeps the project one level down). */
-export function projectIn(dir: string): string {
-  if (hasGradlew(dir)) return dir
-  try {
-    const inside = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.') && hasGradlew(path.join(dir, e.name)))
-    if (inside.length === 1) return path.join(dir, inside[0].name)
-  } catch { /* not readable: the caller's check says so */ }
-  return dir
-}
-
 /** Remembers a robot project folder the user picked (in the user's settings folder, which wins over the app folder): checks it has gradlew, keeps the last five. */
 export function chooseRobotDir(userData: string, dir: string): { ok: true; dir: string } | { ok: false; error: string } {
-  const abs = projectIn(path.resolve(dir))
+  const abs = path.resolve(dir)
   if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) return { ok: false, error: `${abs} is not a folder` }
   if (!hasGradlew(abs)) return { ok: false, error: `no ${process.platform === 'win32' ? 'gradlew.bat' : 'gradlew'} in ${abs}: pick the robot project folder (the one with build.gradle)` }
   const recent = [abs, ...recentRobotDirs(userData).filter((d) => d !== abs)].slice(0, 5)
