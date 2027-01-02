@@ -8,6 +8,9 @@ contextBridge.exposeInMainWorld('crucibleHost', {
   getRobotDir: (): Promise<{ dir: string | null; recent: string[] }> => ipcRenderer.invoke('robot:getDir'),
   setRobotDir: (dir: string): Promise<unknown> => ipcRenderer.invoke('robot:setDir', dir),
   pickRobotDir: (): Promise<unknown> => ipcRenderer.invoke('robot:pickDir'),
+  /** what another program asked for when it started the app (once; null when nothing is waiting) */
+  takeLaunchRequest: (): Promise<{ dir?: string; error?: string; launchRobot: boolean } | null> => ipcRenderer.invoke('robot:launchRequest'),
+  onLaunchRequested: (cb: () => void): void => { ipcRenderer.on('robot:launchRequested', () => cb()) },
   openSource: (file: string, line: number): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('robot:openSource', file, line),
   listLogs: (): Promise<{ name: string; size: number; mtime: number }[]> => ipcRenderer.invoke('log:list'),
   readLog: (name: string): Promise<string | null> => ipcRenderer.invoke('log:read', name),
