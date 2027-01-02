@@ -8,6 +8,7 @@ import { chooseJava } from './javahome'
 import { freeRobotPorts, portOwners, within } from './ports'
 import { chooseRobotDir, findSourceFile, openInEditor, parseEnvText, readConfig, recentRobotDirs, resolveRobotDir, RobotLauncher, simulateCommand } from './robot'
 import { startStaticServer } from './static-server'
+import { liveHost } from './liveoption'
 import { RecentFiles } from './recent'
 import { checkForUpdate } from './update'
 import { cannotSelfUpdate, cleanStale, fetchAndVerify, installTarget, prepareSwap, startSwap } from './updater'
@@ -28,6 +29,8 @@ function send(channel: string, payload: unknown): void {
 let staticServer: { url: string; close: () => void } | null = null
 
 async function createWindow(): Promise<void> {
+  const live = liveHost(process.argv)
+  const query = live ? `?live=${encodeURIComponent(live)}` : ''
   win = new BrowserWindow({
     width: 1500,
     height: 900,
@@ -37,11 +40,11 @@ async function createWindow(): Promise<void> {
     autoHideMenuBar: true,
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: true, contextIsolation: true },
   })
-  if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL'])
+  if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL'] + query)
   else {
     // the built app: its own page, worker and robot model come from a loopback-only server, as they do from the dev server
     staticServer ??= await startStaticServer(join(__dirname, '../renderer'), app.getAppPath(), [app.getPath('userData')], join(app.getPath('userData'), 'games'))
-    await win.loadURL(staticServer.url)
+    await win.loadURL(staticServer.url + query)
   }
 }
 
@@ -240,7 +243,13 @@ if (process.platform === 'win32') app.setAppUserModelId('com.balta.crucible')
 // one window at a time: a second launch brings the first to the front (two copies would fight over the robot bridge port)
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) app.quit()
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus() } })
+app.on('second-instance', (_e, argv) => {
+  if (!win) return
+  if (win.isMinimized()) win.restore()
+  win.focus()
+  const live = liveHost(argv)
+  if (live) send('live:open', live)
+})
 
 app.whenReady().then(() => {
   if (!gotLock) return

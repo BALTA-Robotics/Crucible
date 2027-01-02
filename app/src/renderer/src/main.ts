@@ -1245,6 +1245,16 @@ renderTopicList()
 view.loadRobotModel().then((msg) => { $('notice').textContent = msg }).catch((e) => { $('notice').textContent = `Model failed: ${(e as Error).message}` })
 requestAnimationFrame(frame)
 
+// --live: another program (Balta Trace, the Balta desktop app) runs the robot and wants it shown here
+function openLive(host: string): void {
+  exitLiveView()
+  for (const el of hostEls) el.value = host
+  enterLiveView()
+}
+const liveAtStart = new URLSearchParams(location.search).get('live')
+if (liveAtStart) openLive(liveAtStart)
+;(window as unknown as { crucibleHost?: { onOpenLive?: (cb: (host: string) => void) => void } }).crucibleHost?.onOpenLive?.(openLive)
+
 // exposed for debugging in the browser console and for automated checks
 ;(window as unknown as Record<string, unknown>).crucible = { store, view, plot, sim, openLogFile, seekTo, recorder, analysisView, fx, sweep, refStore, tune, mechHistory, readInput, get scenarioRun() { return scenarioRun }, get time() { return time } }
 // memory diagnostics: a snapshot on request (the main process asks every few seconds with --diag), and a record of what the user does

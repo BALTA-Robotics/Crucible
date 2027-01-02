@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('crucibleHost', {
   apiNewToken: (): Promise<{ enabled: boolean; listening: boolean; token: string; port: number; error: string }> => ipcRenderer.invoke('api:newToken'),
   onApiRequest: (cb: (id: number, command: { action: string }) => void): void => { ipcRenderer.on('api:request', (_e, m: { id: number; command: { action: string } }) => cb(m.id, m.command)) },
   apiRespond: (id: number, ok: boolean, payload: unknown): void => { ipcRenderer.send('api:response', id, ok, payload) },
+  onOpenLive: (cb: (host: string) => void): void => { ipcRenderer.on('live:open', (_e, host: string) => cb(host)) },
   stopRobot: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('robot:stop'),
   robotStatus: (): Promise<{ running: boolean }> => ipcRenderer.invoke('robot:status'),
   onRobotLog: (cb: (line: string) => void): void => { ipcRenderer.on('robot:log', (_e, line: string) => cb(line)) },
